@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+/* Tailwind theme: every colour, radius and shadow utility maps to the design tokens. */
+@theme {
+  --font-sans: "Inter Variable", "Inter", "Noto Sans Devanagari Variable", system-ui, sans-serif;
+
+  --color-navy: var(--jb-navy);
+  --color-blue: var(--jb-blue);
+  --color-blue-hover: var(--jb-blue-hover);
+  --color-teal: var(--jb-teal);
+  --color-bg: var(--jb-bg);
+  --color-border: var(--jb-border);
+  --color-muted: var(--jb-muted);
+  --color-green: var(--jb-green);
+  --color-amber: var(--jb-amber);
+  --color-amber-text: var(--jb-amber-text);
+  --color-blue-text: var(--jb-blue-text);
+  --color-green-text: var(--jb-green-text);
+  --color-red-text: var(--jb-red-text);
+  --color-teal-text: var(--jb-teal-text);
+  --color-red: var(--jb-red);
+  --color-white: var(--jb-white);
+  --color-blue-100: var(--jb-blue-100);
+  --color-green-100: var(--jb-green-100);
+  --color-amber-100: var(--jb-amber-100);
+  --color-red-100: var(--jb-red-100);
+  --color-teal-100: var(--jb-teal-100);
+  --color-subtle: var(--jb-subtle);
+
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --radius-card-sm: 16px;
+
+  --shadow-card: var(--jb-shadow-card);
+  --shadow-raised: var(--jb-shadow-raised);
+
+  /* Type scale from the brief */
+  --text-h1: 24px;
+  --text-h1--line-height: 32px;
+  --text-h2: 20px;
+  --text-h2--line-height: 28px;
+  --text-h3: 16px;
+  --text-h3--line-height: 24px;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-stat: 32px;
+  --text-stat--line-height: 40px;
+
+  --breakpoint-lg: 1024px;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-bg font-sans text-navy antialiased;
+    font-size: 15px;
+    line-height: 22px;
+  }
+  h1, h2, h3 { @apply text-navy; }
+  :focus-visible {
+    outline: 2px solid var(--jb-blue);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  ::selection { background: var(--jb-blue-100); }
+  /* Grid items default to min-width:auto, which lets long text push layouts wider than the phone screen. */
+  .grid > * { min-width: 0; }
+}
+
+@layer components {
+  .card { @apply min-w-0 rounded-card border border-border bg-white shadow-card; }
+  .h1 { @apply text-h1 font-bold text-navy; }
+  .h2 { @apply text-h2 font-semibold text-navy; }
+  .h3 { @apply text-h3 font-semibold text-navy; }
+  .caption { @apply text-caption text-muted; }
+  .stat { @apply text-stat font-bold text-navy tabular-nums; }
+  .skeleton { @apply animate-pulse rounded-lg bg-border/70; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

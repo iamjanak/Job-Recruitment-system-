@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+backend/.env
+backend/private_media/
+backend/staticfiles/
+.pytest_cache/
+# Node
+node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+*.log
