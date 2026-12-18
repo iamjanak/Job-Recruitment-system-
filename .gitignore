@@ -16,3 +16,25 @@ frontend/.env.local
 !.vscode/extensions.json
 .DS_Store
 *.log
+
+#frontend docker ignore
+
+node_modules
+dist
+.git
+.env
+.env.*
+npm-debug.log
+
+#backend docker ignore 
+
+.venv
+venv
+__pycache__
+*.pyc
+.git
+.env
+private_media
+.pytest_cache
+.coverage
+

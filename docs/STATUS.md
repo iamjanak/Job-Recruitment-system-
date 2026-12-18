@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 16 December 2026.
+Last updated: 17 December 2026.
 
 "Implemented" below means the code exists and has been exercised: by the automated tests listed, and by running the app locally with demo data and checking each page at 390px and 1280px. No survey or user evaluation of this system has been carried out yet; that is for you to do and report.
 
@@ -36,7 +36,7 @@ Last updated: 16 December 2026.
 **Recruiters**
 - Company profile with logo; admin verification required before publishing
 - Job form with drafts, publish (blocked while required fields are missing), close, duplicate, delete draft
-- Per-job pipeline (board on desktop, list on mobile), candidates list across jobs, applicant review page with CV download
+- Per-job pipeline (board on desktop, list on mobile), candidates list across jobs, applicant review page with CV download; per-job top-match shortlist (3/5/10) ranked by the existing explainable score
 - Stage moves restricted to the lifecycle table, with public note and private note; bulk moves
 - Dashboard: active jobs, applicants this week, interviews, closing soon, "needs attention" list, pipeline totals
 
@@ -54,6 +54,7 @@ Last updated: 16 December 2026.
 - *CV builder:* builds a PDF CV from the profile plus extra sections (projects, certifications, languages, links, references), Modern or Classic template, accent colour, live preview, download, and "Use as my CV" to apply with it.
 - *Admin oversight:* an Applications page and detail view (read-only, no CVs or private notes), latest applications on the overview, and admin notifications for new applications, new companies to verify, new reports and new users.
 - *Landing page:* longer page with real counts from the database (hidden when zero), features, how it works, employers section, fairness section and FAQ. The tracker shown in the hero is labelled as an example.
+- *Recruiter shortlist and call controls:* recruiters can inspect the top 3, 5 or 10 applicants for a job, see match reasons and open each application; ranking never changes a candidate's stage. Video interviews also support screen sharing and fullscreen.
 
 **Design system**
 - Tokens as CSS variables (`frontend/src/styles/tokens.css`) mapped into Tailwind's theme
@@ -69,6 +70,7 @@ Last updated: 16 December 2026.
 - Offline mode: there is a web app manifest, but no service worker.
 - Payments or paid features (none planned).
 - Automatic screening or rejection: deliberately excluded. Matching is a readable guide only (see above).
+- A machine-learning or large-language model for candidate screening: the shortlist uses the existing deterministic, explainable match score; it is not marketed as an AI decision.
 
 ## Known limitations
 
@@ -81,7 +83,7 @@ Last updated: 16 December 2026.
 - **Demo data** from `seed_demo` uses `.test` email addresses and a shared password. It is for local testing only; do not run it on a public server.
 
 - **Live updates** use Server-Sent Events. The server checks the database every 1.5 seconds per open connection, and each connection is recycled every 5 minutes. This suits a project-sized deployment; a large deployment would use Redis pub/sub or Django Channels. The development server (`runserver`) is threaded, so it works locally; in production use a threaded/async server (for example gunicorn with gthread workers).
-- **Video calls** are peer-to-peer. They use a public STUN server by default, which works on most home and university networks. Some strict networks (symmetric NAT, corporate firewalls) need a TURN relay; set `WEBRTC_ICE_SERVERS` in `.env`. Group calls and screen sharing are not included. Browsers allow the camera only on `https://` or `localhost`.
+- **Video calls** are peer-to-peer. They use a public STUN server by default, which works on most home and university networks. Some strict networks (symmetric NAT, corporate firewalls) need a TURN relay; set `WEBRTC_ICE_SERVERS` in `.env`. Group calls are not supported. Screen sharing and camera access require browser permission; browsers allow the camera only on `https://` or `localhost`.
 - **Matching risks:** the score depends on how skills are written (synonyms such as "JS" vs "JavaScript" are missed), can favour candidates who list more keywords, uses location and salary which may disadvantage some groups, and only reads text-based PDF/DOCX CVs (not scanned images). For these reasons it is shown with its reasons, it is optional as a sort order, and every decision stays with the recruiter.
 - **Translations:** the interface text is translated. Text written by users (job descriptions, notes, messages) and some server-generated notification text stay in the language they were written in. Generated PDF CVs use Latin fonts, so Nepali text typed into the CV builder will not render in the PDF.
 

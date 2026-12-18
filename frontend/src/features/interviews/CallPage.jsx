@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import clsx from 'clsx'
-import { Mic, MicOff, PhoneOff, Video, VideoOff } from 'lucide-react'
+import { Maximize, Mic, MicOff, Minimize, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff } from 'lucide-react'
 import { interviews } from '../../api/endpoints'
 import { parseError } from '../../api/client'
 import { Avatar } from '../../components/ui/Avatar'
@@ -21,15 +21,19 @@ export default function CallPage() {
   const { id } = useParams()
   const t = useT()
   const navigate = useNavigate()
+  const callRoot = useRef(null)
   const localVideo = useRef(null)
   const remoteVideo = useRef(null)
   const remoteAudio = useRef(null)
-  const st = useRef({ pc: null, stream: null, after: 0, epoch: 0, role: null, ice: [], pendingRemote: [], pendingLocal: [], canSendIce: false, stopped: false, lastOfferAt: 0 })
+  const st = useRef({ pc: null, stream: null, screenStream: null, after: 0, epoch: 0, role: null, ice: [], pendingRemote: [], pendingLocal: [], canSendIce: false, stopped: false, lastOfferAt: 0 })
   const [info, setInfo] = useState(null)
   const [phase, setPhase] = useState('starting') // starting | waiting | connecting | connected | ended | error
   const [error, setError] = useState('')
+  const [controlError, setControlError] = useState('')
   const [muted, setMuted] = useState(false)
   const [camOff, setCamOff] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const [seconds, setSeconds] = useState(0)
 
   const send = useCallback((kind, payload = {}) => interviews.signal(id, kind, payload).catch(() => {}), [id])
@@ -76,6 +80,27 @@ export default function CallPage() {
     for (const c of s.pendingRemote.splice(0)) { try { await s.pc.addIceCandidate(c) } catch { /* stale candidate */ } }
   }
 
+  const stopScreenShare = useCallback(async () => {
+    const s = st.current
+    const screenStream = s.screenStream
+    if (!screenStream) return
+    s.screenStream = null
+    const cameraTrack = s.stream?.getVideoTracks()[0]
+    try {
+      const sender = s.pc?.getSenders().find((item) => item.track?.kind === 'video')
+      if (sender && cameraTrack) await sender.replaceTrack(cameraTrack)
+      if (localVideo.current) localVideo.current.srcObject = s.stream
+    } catch {
+      setControlError(t('call.shareFailed'))
+    } finally {
+      screenStream.getTracks().forEach((track) => {
+        track.onended = null
+        track.stop()
+      })
+      setSharing(false)
+    }
+  }, [t])
+
   const handle = useCallback(async (sig) => {
     const s = st.current
     const p = sig.payload || {}
@@ -115,6 +140,12 @@ export default function CallPage() {
     }
   }, [send]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === callRoot.current)
+    document.addEventListener('fullscreenchange', updateFullscreen)
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen)
+  }, [])
+
   // Join: get the call details, the camera/microphone, then announce ourselves.
   useEffect(() => {
     const s = st.current
@@ -151,6 +182,11 @@ export default function CallPage() {
       clearTimeout(timer)
       window.removeEventListener('pagehide', onLeave)
       closePc()
+      s.screenStream?.getTracks().forEach((track) => {
+        track.onended = null
+        track.stop()
+      })
+      s.screenStream = null
       s.stream?.getTracks().forEach((tr) => tr.stop())
     }
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -163,9 +199,52 @@ export default function CallPage() {
 
   const toggleMic = () => { st.current.stream?.getAudioTracks().forEach((tr) => { tr.enabled = muted }); setMuted(!muted) }
   const toggleCam = () => { st.current.stream?.getVideoTracks().forEach((tr) => { tr.enabled = camOff }); setCamOff(!camOff) }
+  const toggleScreenShare = async () => {
+    setControlError('')
+    if (st.current.screenStream) {
+      await stopScreenShare()
+      return
+    }
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setControlError(t('call.shareFailed'))
+      return
+    }
+    try {
+      const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true })
+      const track = screenStream.getVideoTracks()[0]
+      const sender = st.current.pc?.getSenders().find((item) => item.track?.kind === 'video')
+      if (!track || !sender) {
+        screenStream.getTracks().forEach((item) => item.stop())
+        setControlError(t('call.shareFailed'))
+        return
+      }
+      await sender.replaceTrack(track)
+      st.current.screenStream = screenStream
+      if (localVideo.current) localVideo.current.srcObject = screenStream
+      track.onended = () => { stopScreenShare() }
+      setSharing(true)
+    } catch {
+      setControlError(t('call.shareFailed'))
+    }
+  }
+  const toggleFullscreen = async () => {
+    setControlError('')
+    try {
+      if (document.fullscreenElement === callRoot.current) await document.exitFullscreen()
+      else if (callRoot.current?.requestFullscreen) await callRoot.current.requestFullscreen()
+      else setControlError(t('call.fullscreenFailed'))
+    } catch {
+      setControlError(t('call.fullscreenFailed'))
+    }
+  }
   const hangUp = async () => {
     await send('bye')
     st.current.stopped = true
+    st.current.screenStream?.getTracks().forEach((track) => {
+      track.onended = null
+      track.stop()
+    })
+    st.current.screenStream = null
     closePc()
     st.current.stream?.getTracks().forEach((tr) => tr.stop())
     navigate(`/interviews/${id}`)
@@ -188,7 +267,7 @@ export default function CallPage() {
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col bg-navy text-white">
+    <div ref={callRoot} className="relative flex min-h-dvh flex-col bg-navy text-white">
       <header className="flex items-center justify-between gap-3 px-4 py-3 lg:px-8">
         <div className="min-w-0">
           <p className="truncate font-semibold">{info?.vacancy_title || t('interview.title')}</p>
@@ -219,9 +298,12 @@ export default function CallPage() {
         )}
       </main>
 
-      <footer className="flex items-center justify-center gap-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
+      {controlError && <p role="status" className="px-4 pb-2 text-center text-[13px] text-amber-100">{controlError}</p>}
+      <footer className="flex flex-wrap items-center justify-center gap-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
         <CallButton label={muted ? t('call.unmute') : t('call.mute')} onClick={toggleMic} active={muted} icon={muted ? MicOff : Mic} />
         {isVideo && <CallButton label={camOff ? t('call.cameraOn') : t('call.cameraOff')} onClick={toggleCam} active={camOff} icon={camOff ? VideoOff : Video} />}
+        {isVideo && <CallButton label={sharing ? t('call.stopShare') : t('call.shareScreen')} onClick={toggleScreenShare} active={sharing} disabled={phase !== 'connected'} icon={sharing ? MonitorOff : MonitorUp} />}
+        <CallButton label={isFullscreen ? t('call.exitFullscreen') : t('call.fullscreen')} onClick={toggleFullscreen} icon={isFullscreen ? Minimize : Maximize} />
         <button type="button" onClick={hangUp} className="grid h-14 w-14 place-items-center rounded-full bg-red text-white hover:bg-red-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label={t('call.leave')}>
           <PhoneOff className="h-6 w-6" aria-hidden="true" />
         </button>
@@ -241,10 +323,10 @@ function Waiting({ name, phase }) {
   )
 }
 
-function CallButton({ label, onClick, active, icon: Icon }) {
+function CallButton({ label, onClick, active, disabled = false, icon: Icon }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} aria-pressed={active} title={label}
-      className={clsx('grid h-12 w-12 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white', active ? 'bg-white text-navy' : 'bg-white/15 text-white hover:bg-white/25')}>
+    <button type="button" onClick={onClick} aria-label={label} aria-pressed={active} title={label} disabled={disabled}
+      className={clsx('grid h-12 w-12 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50', active ? 'bg-white text-navy' : 'bg-white/15 text-white hover:bg-white/25')}>
       <Icon className="h-5 w-5" aria-hidden="true" />
     </button>
   )

@@ -67,6 +67,37 @@ def test_recruiter_sees_match_but_nothing_moves_automatically(seeker_with_cv, va
     assert app.status == "SUBMITTED"
 
 
+def test_job_shortlist_ranks_candidates_and_never_moves_them(seeker_with_cv, vacancy, recruiter):
+    python = Skill.get_or_create_by_name("Python")
+    django = Skill.get_or_create_by_name("Django")
+    vacancy.skills.add(django)
+    seeker_with_cv.jobseeker_profile.skills.add(python, django)
+    app = apply(seeker_with_cv, vacancy)
+
+    other = make_user("partial.match@test.com")
+    add_resume(other)
+    other.jobseeker_profile.skills.add(python)
+    lower_match = apply(other, vacancy)
+
+    response = client_for(recruiter).get(f"/api/v1/recruiter/jobs/{vacancy.pk}/shortlist/")
+
+    assert response.status_code == 200
+    assert response.data["limit"] == 5
+    assert response.data["total_candidates"] == 2
+    assert response.data["results"][0]["id"] == app.pk
+    assert response.data["results"][0]["match"]["score"] > response.data["results"][1]["match"]["score"]
+    assert Application.objects.get(pk=app.pk).status == "SUBMITTED"
+    assert Application.objects.get(pk=lower_match.pk).status == "SUBMITTED"
+
+
+def test_job_shortlist_validates_limit_and_is_scoped(seeker_with_cv, vacancy, recruiter, other_recruiter):
+    invalid = client_for(recruiter).get(f"/api/v1/recruiter/jobs/{vacancy.pk}/shortlist/?limit=4")
+    hidden = client_for(other_recruiter).get(f"/api/v1/recruiter/jobs/{vacancy.pk}/shortlist/")
+
+    assert invalid.status_code == 400
+    assert hidden.status_code == 404
+
+
 # --- tracking and live updates ---------------------------------------------------------------
 
 def test_progress_shows_counts_but_never_other_applicants(seeker_with_cv, vacancy, recruiter):

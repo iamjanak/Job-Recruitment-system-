@@ -1,15 +1,97 @@
-# Optional: run PostgreSQL in Docker for local development.
-#   docker compose up -d
+
 services:
+
+  # 1. PostgreSQL Database
   db:
     image: postgres:16
+    container_name: jhms_database
+    restart: unless-stopped
     environment:
       POSTGRES_DB: jobhire
       POSTGRES_USER: jobhire
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-locally}
     ports:
-      - "5432:5432"
+      - "8010:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobhire -d jobhire"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 2. Django Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: jhms_backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DEBUG: "True"
+      DATABASE_URL: postgres://jobhire:${POSTGRES_PASSWORD:-change-me-locally}@db:5432/jobhire
+      ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      FRONTEND_URL: http://localhost:5173
+      MEDIA_ROOT: /app/private_media
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/')"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+
+      # 3. React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: jhms_frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_PROXY: http://backend:8000
+    ports:
+      - "8020:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # 4. pgAdmin Database Management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: jhms_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@gmail.com
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-change-me-pgadmin}
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  pgadmin_data:

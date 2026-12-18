@@ -1,18 +1,101 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, ExternalLink, Pencil, Send, Trash2, XCircle } from 'lucide-react'
+import { Copy, ExternalLink, Pencil, Send, Sparkles, Trash2, XCircle } from 'lucide-react'
 import { recruiter } from '../../api/endpoints'
 import { parseError } from '../../api/client'
 import { PageBody, PageHeader } from '../../layouts/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
-import { JobStatusBadge } from '../../components/ui/Badge'
+import { JobStatusBadge, StatusBadge } from '../../components/ui/Badge'
 import { ConfirmDialog } from '../../components/ui/Overlay'
 import { ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { useToast } from '../../components/ui/Toast'
 import { formatDate, plural, timeAgo } from '../../lib/format'
+import { MatchBadge } from '../../components/Match'
+import { useT } from '../../i18n/I18nProvider'
 import { PipelineBoard, SortToggle } from './PipelineBoard'
+
+function CandidateShortlist({ jobId }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  const [limit, setLimit] = useState(5)
+  const q = useQuery({
+    queryKey: ['candidate-shortlist', jobId, limit],
+    queryFn: () => recruiter.shortlist(jobId, limit),
+    enabled: open,
+  })
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="h3">{t('shortlist.title')}</h2>
+          <p className="mt-1 max-w-2xl text-[14px] leading-6 text-muted">{t('shortlist.subtitle')}</p>
+        </div>
+        <Button variant={open ? 'secondary' : 'primary'} size="sm" icon={Sparkles} onClick={() => setOpen((value) => !value)}>
+          {t(open ? 'shortlist.hide' : 'shortlist.open')}
+        </Button>
+      </div>
+
+      {open && (
+        <div className="mt-4">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('shortlist.limit')}>
+            {[3, 5, 10].map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={limit === n}
+                onClick={() => setLimit(n)}
+                className={`min-h-9 rounded-control border px-3 text-[13px] font-semibold ${limit === n ? 'border-navy bg-navy text-white' : 'border-border bg-white text-navy hover:border-blue'}`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+
+          {q.isLoading ? <Skeleton className="mt-4 h-32 rounded-card-sm" /> : q.isError ? <ErrorState onRetry={q.refetch} /> : (
+            <>
+              <p className="caption mt-3">{t('shortlist.count', { shown: q.data.results.length, total: q.data.total_candidates })}</p>
+              {q.data.results.length === 0 ? (
+                <p className="mt-3 rounded-card-sm bg-bg p-4 text-[14px] text-muted">{t('shortlist.empty')}</p>
+              ) : (
+                <ol className="mt-3 space-y-3">
+                  {q.data.results.map((candidate, index) => (
+                    <li key={candidate.id} className="rounded-card-sm border border-border p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-100 text-[14px] font-bold text-blue">{index + 1}</span>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-navy">{candidate.applicant_name}</p>
+                            <p className="mt-0.5 text-[13px] text-muted">
+                              {[candidate.headline, candidate.city, t('pipeline.yearsExp', { n: candidate.years_experience })].filter(Boolean).join(' · ')}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <MatchBadge match={candidate.match} />
+                          <StatusBadge status={candidate.status} />
+                          <Button variant="secondary" size="sm" to={`/recruiter/applications/${candidate.id}`}>{t('shortlist.review')}</Button>
+                        </div>
+                      </div>
+                      {candidate.match.reasons?.length > 0 && (
+                        <ul className="mt-3 grid gap-1 border-t border-border pt-3 text-[13px] text-muted sm:grid-cols-2">
+                          {candidate.match.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                        </ul>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <p className="mt-3 text-[12px] leading-5 text-muted">{t('shortlist.disclosure')}</p>
+            </>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}
 
 function Pipeline({ jobId }) {
   const [sort, setSort] = useState('recent')
@@ -76,7 +159,12 @@ export default function JobManagePage() {
             </div>
           )}
         </Card>
-        {j.status !== 'DRAFT' && <Pipeline jobId={j.id} />}
+        {j.status !== 'DRAFT' && (
+          <>
+            <CandidateShortlist jobId={j.id} />
+            <Pipeline jobId={j.id} />
+          </>
+        )}
       </PageBody>
       <ConfirmDialog open={confirm === 'close'} onClose={() => setConfirm(null)} onConfirm={() => action.mutate('close')} loading={action.isPending} destructive
         title="Close this job?" confirmLabel="Close job" body="It disappears from search and stops accepting applications. Candidates still in progress get a notification, and you can keep moving them through the stages." />

@@ -108,6 +108,10 @@ const en = {
   'call.cameraOff': 'Turn camera off', 'call.cameraOn': 'Turn camera on', 'call.leave': 'Leave call', 'call.cannotStart': 'The call could not start',
   'call.permissionDenied': 'Allow camera and microphone access in your browser settings, then try again.',
   'call.noDevice': 'No camera or microphone was found on this device.', 'call.back': 'Back to interview',
+  'call.shareScreen': 'Share screen', 'call.stopShare': 'Stop sharing screen',
+  'call.fullscreen': 'Enter fullscreen', 'call.exitFullscreen': 'Exit fullscreen',
+  'call.shareFailed': 'Screen sharing did not start. Check browser permissions or choose a screen, then try again.',
+  'call.fullscreenFailed': 'Fullscreen is not available in this browser.',
 
   // CV builder
   'cv.subtitle': 'Turn your profile into a clean, professional PDF.', 'cv.fromProfile': 'Filled in from your profile',
@@ -139,6 +143,12 @@ const en = {
   'pipeline.searchPlaceholder': 'Search by candidate or job', 'pipeline.filterJob': 'Filter by job', 'pipeline.allJobs': 'All jobs',
   'pipeline.showWithdrawn': 'Show withdrawn applications',
   'pipeline.matchNote': 'Match scores are a reading aid. Sorting by match never moves, rejects or hides a candidate; only you change stages.',
+  'shortlist.title': 'Top candidate matches',
+  'shortlist.subtitle': 'Rank applicants by the explainable match between their submitted CV, profile and this job.',
+  'shortlist.open': 'Show top matches', 'shortlist.hide': 'Hide top matches', 'shortlist.limit': 'Number of candidates',
+  'shortlist.count': 'Showing {shown} of {total} eligible applicants', 'shortlist.empty': 'No active applicants yet.',
+  'shortlist.review': 'Review application',
+  'shortlist.disclosure': 'This is a rule-based match score, not an AI decision. It does not change application stages; review each CV and make the hiring decision yourself.',
 
   // Analytics
   'analytics.period': 'Period', 'analytics.p.7': '7 days', 'analytics.p.30': '30 days', 'analytics.p.90': '90 days', 'analytics.p.365': '12 months', 'analytics.p.all': 'All time',
