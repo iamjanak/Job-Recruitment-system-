@@ -20,6 +20,7 @@ from apps.messaging.models import Message
 
 from .models import Notification
 from .serializers import NotificationSerializer
+from .services import notifications_for
 
 TICKET_SALT = "jobbridge.stream"
 TICKET_MAX_AGE = 60
@@ -42,10 +43,10 @@ def user_from_ticket(ticket):
 def unread_counts(user):
     from apps.messaging.views import conversations_for
 
-    notes = Notification.objects.filter(recipient=user, is_read=False).count()
+    notes = notifications_for(user).filter(is_read=False).count()
     msgs = (
         conversations_for(user)
-        .filter(Q(messages__read_at__isnull=True) & ~Q(messages__sender=user))
+        .filter(Q(messages__pk__isnull=False, messages__read_at__isnull=True) & ~Q(messages__sender=user))
         .values("pk").distinct().count()
     )
     return {"notifications": notes, "conversations": msgs}
@@ -67,14 +68,14 @@ def sse(event, data, event_id=None):
 def event_stream(user, max_seconds=None, poll=None):
     max_seconds = settings.REALTIME_STREAM_SECONDS if max_seconds is None else max_seconds
     poll = settings.REALTIME_POLL_SECONDS if poll is None else poll
-    last_note = Notification.objects.filter(recipient=user).aggregate(m=Max("pk"))["m"] or 0
+    last_note = notifications_for(user).aggregate(m=Max("pk"))["m"] or 0
     last_msg = _incoming_messages(user).aggregate(m=Max("pk"))["m"] or 0
     last_counts = None
     started = time.monotonic()
     yield "retry: 3000\n\n"
     yield sse("ready", {"user": user.pk})
     while True:
-        for n in Notification.objects.filter(recipient=user, pk__gt=last_note).order_by("pk")[:20]:
+        for n in notifications_for(user).filter(pk__gt=last_note).order_by("pk")[:20]:
             last_note = n.pk
             yield sse("notification", NotificationSerializer(n).data, n.pk)
         newest = list(_incoming_messages(user).filter(pk__gt=last_msg).order_by("pk").values("pk", "conversation_id")[:50])

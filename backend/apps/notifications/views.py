@@ -4,13 +4,14 @@ from rest_framework.views import APIView
 
 from .models import Notification
 from .serializers import NotificationSerializer
+from .services import notifications_for
 
 
 class NotificationListView(generics.ListAPIView):
     serializer_class = NotificationSerializer
 
     def get_queryset(self):
-        qs = Notification.objects.filter(recipient=self.request.user)
+        qs = notifications_for(self.request.user)
         if self.request.query_params.get("unread") == "1":
             qs = qs.filter(is_read=False)
         return qs
@@ -51,7 +52,7 @@ def stream_view(request):
 
 class MarkReadView(APIView):
     def post(self, request, pk):
-        updated = Notification.objects.filter(recipient=request.user, pk=pk).update(is_read=True)
+        updated = notifications_for(request.user).filter(pk=pk).update(is_read=True)
         if not updated:
             return Response({"detail": "Not found.", "errors": {}}, status=404)
         return Response({"ok": True})
@@ -59,5 +60,5 @@ class MarkReadView(APIView):
 
 class MarkAllReadView(APIView):
     def post(self, request):
-        n = Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
+        n = notifications_for(request.user).filter(is_read=False).update(is_read=True)
         return Response({"marked": n})

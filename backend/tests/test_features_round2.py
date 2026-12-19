@@ -293,9 +293,9 @@ def test_recruiter_analytics_are_scoped_and_exportable(seeker_with_cv, vacancy, 
     assert "Test User" not in client_for(other_recruiter).get("/api/v1/recruiter/exports/applications.csv").content.decode()
 
 
-def test_admin_sees_applications_and_is_notified(seeker_with_cv, vacancy, admin_user, recruiter):
+def test_admin_sees_applications_without_application_notification(seeker_with_cv, vacancy, admin_user, recruiter):
     apply(seeker_with_cv, vacancy)
-    assert Notification.objects.filter(recipient=admin_user, type="ADMIN_NEW_APPLICATION").exists()
+    assert not Notification.objects.filter(recipient=admin_user, type="ADMIN_NEW_APPLICATION").exists()
     rows = client_for(admin_user).get("/api/v1/admin/applications/").data["results"]
     assert rows[0]["vacancy_title"] == vacancy.title
     assert client_for(recruiter).get("/api/v1/admin/applications/").status_code == 403

@@ -26,7 +26,7 @@ class ConversationListView(generics.ListAPIView):
         user = self.request.user
         return (
             conversations_for(user)
-            .annotate(unread=Count("messages", filter=Q(messages__read_at__isnull=True) & ~Q(messages__sender=user)))
+            .annotate(unread=Count("messages", filter=Q(messages__pk__isnull=False, messages__read_at__isnull=True) & ~Q(messages__sender=user)))
             .order_by("-last_message_at", "-created_at")
         )
 

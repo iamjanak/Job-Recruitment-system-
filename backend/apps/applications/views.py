@@ -57,7 +57,7 @@ class SeekerApplicationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         return (
             Application.objects.filter(applicant=user)
             .select_related("vacancy__employer", "conversation")
-            .annotate(unread_messages=Count("conversation__messages", filter=Q(conversation__messages__read_at__isnull=True) & ~Q(conversation__messages__sender=user)))
+            .annotate(unread_messages=Count("conversation__messages", filter=Q(conversation__messages__pk__isnull=False, conversation__messages__read_at__isnull=True) & ~Q(conversation__messages__sender=user)))
             .order_by("-last_status_at")
         )
 

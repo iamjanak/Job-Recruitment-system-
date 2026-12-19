@@ -17,13 +17,16 @@ def test_apply_requires_cv(seeker, vacancy):
     assert r.status_code == 400 and "resume_id" in r.data["errors"]
 
 
-def test_apply_creates_history_conversation_and_notifications(seeker_with_cv, vacancy, recruiter):
+def test_apply_creates_history_conversation_and_notifications(seeker_with_cv, vacancy, recruiter, admin_user):
     r = apply(seeker_with_cv, vacancy, cover_letter="Hello")
     assert r.status_code == 201
     app = Application.objects.get(pk=r.data["id"])
     assert app.status == "SUBMITTED" and app.history.count() == 1 and app.conversation
+    assert app.conversation.messages.count() == 0
     assert Notification.objects.filter(recipient=seeker_with_cv, type="APPLICATION_SUBMITTED").exists()
     assert Notification.objects.filter(recipient=recruiter, type="NEW_APPLICANT").exists()
+    assert not Notification.objects.filter(recipient__in=[seeker_with_cv, recruiter], type="NEW_MESSAGE").exists()
+    assert not Notification.objects.filter(recipient=admin_user, type="ADMIN_NEW_APPLICATION").exists()
 
 
 def test_duplicate_application_prevented(seeker_with_cv, vacancy):

@@ -16,6 +16,12 @@ def conversation_id(seeker_with_cv, vacancy):
 
 def test_participants_can_chat_and_get_notified(seeker_with_cv, recruiter, conversation_id):
     url = f"/api/v1/conversations/{conversation_id}/messages/"
+    seeker_client = client_for(seeker_with_cv)
+    assert not Notification.objects.filter(recipient=seeker_with_cv, type="NEW_MESSAGE").exists()
+    assert seeker_client.get("/api/v1/notifications/unread-count/").data["conversations"] == 0
+    assert seeker_client.get("/api/v1/conversations/").data["results"][0]["unread"] == 0
+    assert seeker_client.get("/api/v1/applications/").data["results"][0]["unread_messages"] == 0
+
     r = client_for(recruiter).post(url, {"body": "Can you interview on Monday?"}, format="json")
     assert r.status_code == 201 and r.data["is_mine"]
     assert Notification.objects.filter(recipient=seeker_with_cv, type="NEW_MESSAGE").count() == 1
@@ -28,6 +34,24 @@ def test_participants_can_chat_and_get_notified(seeker_with_cv, recruiter, conve
     assert client_for(seeker_with_cv).get("/api/v1/notifications/unread-count/").data["conversations"] == 0
     first_id = r.data["messages"][0]["id"]
     assert len(client_for(seeker_with_cv).get(f"{url}?after={first_id}").data["messages"]) == 1
+
+    r = client_for(seeker_with_cv).post(url, {"body": "Thank you, I am available."}, format="json")
+    assert r.status_code == 201
+    assert Notification.objects.filter(recipient=recruiter, type="NEW_MESSAGE").count() == 1
+
+
+def test_admin_notifications_only_include_platform_events(admin_user):
+    Notification.objects.create(recipient=admin_user, type="ADMIN_NEW_APPLICATION", title="Legacy application")
+    Notification.objects.create(recipient=admin_user, type="NEW_MESSAGE", title="Internal message")
+    visible = Notification.objects.create(recipient=admin_user, type="ADMIN_NEW_REPORT", title="New report")
+
+    c = client_for(admin_user)
+    response = c.get("/api/v1/notifications/")
+    assert {row["id"] for row in response.data["results"]} == {visible.pk}
+    assert c.get("/api/v1/notifications/unread-count/").data["notifications"] == 1
+    assert c.post(f"/api/v1/notifications/{visible.pk}/read/").status_code == 200
+    hidden = Notification.objects.get(recipient=admin_user, type="ADMIN_NEW_APPLICATION")
+    assert c.post(f"/api/v1/notifications/{hidden.pk}/read/").status_code == 404
 
 
 def test_non_participants_cannot_read_or_send(other_seeker, other_recruiter, admin_user, conversation_id):

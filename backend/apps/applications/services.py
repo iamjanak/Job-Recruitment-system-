@@ -4,7 +4,7 @@ from django.utils import timezone
 from apps.messaging.models import Conversation
 from apps.moderation.services import audit
 from apps.notifications.models import Notification
-from apps.notifications.services import notify, notify_admins
+from apps.notifications.services import notify
 
 from .lifecycle import Status, recruiter_can_move
 from .models import Application, ApplicationStatusHistory
@@ -35,8 +35,6 @@ def submit_application(applicant, vacancy, resume, cover_letter, request=None):
            f"Your application to {vacancy.employer.name} was received.", f"/applications/{app.pk}")
     notify(vacancy.employer.owner, Notification.Type.NEW_APPLICANT, f"New applicant for {vacancy.title}",
            f"{applicant.full_name} applied.", f"/recruiter/applications/{app.pk}")
-    notify_admins(Notification.Type.ADMIN_NEW_APPLICATION, f"New application: {vacancy.title}",
-                  f"{applicant.full_name} applied to {vacancy.employer.name}.", f"/admin/applications?highlight={app.pk}")
     audit(applicant, "application.submitted", app, {"vacancy": vacancy.pk}, request)
     return app
 

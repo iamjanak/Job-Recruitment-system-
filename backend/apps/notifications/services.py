@@ -27,8 +27,16 @@ def notify(recipient, type_, title, body="", link="", email=False):
 
 
 def notify_admins(type_, title, body="", link=""):
-    """Tell every active administrator. Used for applications, company verification and reports."""
+    """Tell every active administrator about a platform-level event."""
     from apps.accounts.models import User
 
     for admin in User.objects.filter(role=User.Role.ADMIN, is_active=True):
         notify(admin, type_, title, body, link)
+
+
+def notifications_for(user):
+    """Return notifications appropriate to the user's role."""
+    qs = Notification.objects.filter(recipient=user)
+    if user.role == "ADMIN":
+        return qs.filter(type__startswith="ADMIN_").exclude(type=Notification.Type.ADMIN_NEW_APPLICATION)
+    return qs
