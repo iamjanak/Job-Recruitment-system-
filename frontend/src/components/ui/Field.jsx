@@ -31,13 +31,24 @@ export function Field({ label, helper, error, required, children, className, opt
   )
 }
 
-export function Input({ label, helper, error, required, optional, className, icon: Icon, ...rest }) {
+export function Input({ label, helper, error, required, optional, className, icon: Icon, trailingIcon: TrailingIcon, onTrailingIconClick, trailingIconLabel, ...rest }) {
   return (
     <Field label={label} helper={helper} error={error} required={required} optional={optional} className={className}>
       {(a) => (
         <div className="relative">
           {Icon && <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" aria-hidden="true" />}
-          <input {...a} {...rest} className={clsx(control, 'h-12', Icon && 'pl-11', error ? 'border-red' : 'border-border')} />
+          <input {...a} {...rest} className={clsx(control, 'h-12', Icon && 'pl-11', TrailingIcon && 'pr-11', error ? 'border-red' : 'border-border')} />
+          {TrailingIcon && (
+            <button
+              type="button"
+              onClick={onTrailingIconClick}
+              className="absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-bg hover:text-navy"
+              aria-label={trailingIconLabel}
+              title={trailingIconLabel}
+            >
+              <TrailingIcon className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
     </Field>

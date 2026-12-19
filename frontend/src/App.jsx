@@ -48,6 +48,7 @@ const AdminJobs = adminPage('AdminJobs')
 const AdminAudit = adminPage('AdminAudit')
 const AdminApplications = adminPage('AdminApplications')
 const AdminApplicationDetail = adminPage('AdminApplicationDetail')
+const AdminCategories = adminPage('AdminCategories')
 
 function NotFound() {
   return <EmptyState className="min-h-[60dvh] justify-center" title="Page not found" body="The link may be broken or the page may have moved." action={<Button to="/" size="md">Go home</Button>} />
@@ -133,6 +134,7 @@ export default function App() {
             <Route path="audit" element={<AdminAudit />} />
             <Route path="applications" element={<AdminApplications />} />
             <Route path="applications/:id" element={<AdminApplicationDetail />} />
+            <Route path="categories" element={<AdminCategories />} />
             <Route path="analytics" element={<AdminAnalyticsPage />} />
           </Route>
         </Route>

@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   const login = useCallback(async (body) => acceptTokens(await authApi.login(body)), [acceptTokens])
+  const googleLogin = useCallback(async (credential) => acceptTokens(await authApi.googleLogin(credential)), [acceptTokens])
   const register = useCallback(async (body) => acceptTokens(await authApi.register(body)), [acceptTokens])
   const logout = useCallback(async () => {
     try { await authApi.logout() } finally {
@@ -36,7 +37,7 @@ export function AuthProvider({ children }) {
   }, [qc])
   const refreshUser = useCallback(async () => setUser(await authApi.me()), [])
 
-  const value = useMemo(() => ({ user, ready, login, register, logout, refreshUser, setUser }), [user, ready, login, register, logout, refreshUser])
+  const value = useMemo(() => ({ user, ready, login, googleLogin, register, logout, refreshUser, setUser }), [user, ready, login, googleLogin, register, logout, refreshUser])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

@@ -259,29 +259,27 @@ class RecruiterVacancyViewSet(viewsets.ModelViewSet):
     def shortlist(self, request, pk=None):
         from rest_framework.exceptions import ValidationError
 
-        from apps.applications.lifecycle import Status
         from apps.applications.models import Application
         from apps.applications.serializers import CandidateRowSerializer
 
-        raw_limit = request.query_params.get("limit", "5")
-        if raw_limit not in {"3", "5", "10"}:
-            raise ValidationError({"limit": "Choose 3, 5 or 10 candidates."})
+        raw_limit = request.query_params.get("limit", "all")
+        if raw_limit not in {"all", "3", "5", "10"}:
+            raise ValidationError({"limit": "Choose all, 3, 5 or 10 candidates."})
 
         vacancy = self.get_object()
         applications = list(
             Application.objects.filter(vacancy=vacancy)
-            .exclude(status__in=[Status.WITHDRAWN, Status.REJECTED])
             .select_related("applicant__jobseeker_profile", "vacancy__employer", "resume")
             .prefetch_related("applicant__jobseeker_profile__skills", "vacancy__skills")
             .order_by("-submitted_at", "-pk")
         )
         rows = CandidateRowSerializer(applications, many=True).data
         rows = sorted(rows, key=lambda row: -row["match"]["score"])
-        limit = int(raw_limit)
+        limit = int(raw_limit) if raw_limit != "all" else None
         return Response({
             "vacancy": {"id": vacancy.pk, "title": vacancy.title},
-            "limit": limit,
+            "limit": raw_limit,
             "total_candidates": len(rows),
-            "results": rows[:limit],
-            "ranking_note": "Ranked by explainable profile and CV match. Suggestions only; recruiters decide every stage.",
+            "results": rows if limit is None else rows[:limit],
+            "ranking_note": "All applicants are ranked by an explainable profile and submitted-CV match. Suggestions only; recruiters decide every stage.",
         })

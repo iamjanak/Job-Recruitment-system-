@@ -12,14 +12,14 @@ import { ConfirmDialog } from '../../components/ui/Overlay'
 import { ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { useToast } from '../../components/ui/Toast'
 import { formatDate, plural, timeAgo } from '../../lib/format'
-import { MatchBadge } from '../../components/Match'
+import { MatchBadge, MatchPanel } from '../../components/Match'
 import { useT } from '../../i18n/I18nProvider'
 import { PipelineBoard, SortToggle } from './PipelineBoard'
 
 function CandidateShortlist({ jobId }) {
   const t = useT()
-  const [open, setOpen] = useState(false)
-  const [limit, setLimit] = useState(5)
+  const [open, setOpen] = useState(true)
+  const [limit, setLimit] = useState('all')
   const q = useQuery({
     queryKey: ['candidate-shortlist', jobId, limit],
     queryFn: () => recruiter.shortlist(jobId, limit),
@@ -41,7 +41,7 @@ function CandidateShortlist({ jobId }) {
       {open && (
         <div className="mt-4">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('shortlist.limit')}>
-            {[3, 5, 10].map((n) => (
+            {['all', '3', '5', '10'].map((n) => (
               <button
                 key={n}
                 type="button"
@@ -49,7 +49,7 @@ function CandidateShortlist({ jobId }) {
                 onClick={() => setLimit(n)}
                 className={`min-h-9 rounded-control border px-3 text-[13px] font-semibold ${limit === n ? 'border-navy bg-navy text-white' : 'border-border bg-white text-navy hover:border-blue'}`}
               >
-                {n}
+                {n === 'all' ? t('shortlist.all') : n}
               </button>
             ))}
           </div>
@@ -79,11 +79,10 @@ function CandidateShortlist({ jobId }) {
                           <Button variant="secondary" size="sm" to={`/recruiter/applications/${candidate.id}`}>{t('shortlist.review')}</Button>
                         </div>
                       </div>
-                      {candidate.match.reasons?.length > 0 && (
-                        <ul className="mt-3 grid gap-1 border-t border-border pt-3 text-[13px] text-muted sm:grid-cols-2">
-                          {candidate.match.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-                        </ul>
-                      )}
+                      <details className="mt-3 border-t border-border pt-3">
+                        <summary className="cursor-pointer text-[13px] font-semibold text-blue">{t('shortlist.details')}</summary>
+                        <MatchPanel match={candidate.match} audience="recruiter" className="mt-3" />
+                      </details>
                     </li>
                   ))}
                 </ol>

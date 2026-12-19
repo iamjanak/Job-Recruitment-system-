@@ -1,4 +1,6 @@
+import logging
 import re
+from unittest.mock import patch
 
 import pytest
 from django.core import mail
@@ -45,6 +47,44 @@ def test_login_wrong_password_generic_message(api, seeker):
     assert r.status_code == 400 and r.data["detail"] == "Incorrect email or password."
     r = api.post("/api/v1/auth/login/", {"email": "ghost@test.com", "password": "nope"}, format="json")
     assert r.data["detail"] == "Incorrect email or password."
+
+
+def test_google_login_requires_server_configuration(api, settings):
+    settings.GOOGLE_CLIENT_ID = ""
+    r = api.post("/api/v1/auth/google/", {"credential": "test-token"}, format="json")
+    assert r.status_code == 503
+    assert "not configured" in r.data["detail"]
+
+
+def test_google_login_logs_token_verification_failure(api, settings, caplog):
+    settings.GOOGLE_CLIENT_ID = "test-client-id"
+    with patch("google.oauth2.id_token.verify_oauth2_token", side_effect=ValueError("Token has wrong audience")):
+        with caplog.at_level(logging.WARNING, logger="apps.accounts.views"):
+            r = api.post("/api/v1/auth/google/", {"credential": "invalid-token"}, format="json")
+
+    assert r.status_code == 401
+    assert r.data["detail"] == "Google could not verify this sign-in."
+    assert "Token has wrong audience" in caplog.text
+
+
+def test_register_notifies_every_active_admin(api, admin_user):
+    r = api.post(
+        "/api/v1/auth/register/",
+        {
+            "email": "new-person@test.com",
+            "first_name": "New",
+            "last_name": "Person",
+            "password": "Str0ng!Passw0rd",
+            "role": "JOBSEEKER",
+        },
+        format="json",
+    )
+    assert r.status_code == 201
+    assert admin_user.notifications.filter(
+        type="ADMIN_NEW_USER",
+        title="New account registered",
+        link="/admin/users",
+    ).count() == 1
 
 
 def test_suspended_user_cannot_login(api, seeker):

@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.tokens import default_token_generator
@@ -21,6 +23,8 @@ from .serializers import (
     RegisterSerializer,
     UserSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _set_refresh_cookie(response, refresh):
@@ -73,6 +77,65 @@ class LoginView(APIView):
             if existing and not existing.is_active and existing.check_password(password):
                 return Response({"detail": "This account has been suspended. Contact support.", "errors": {}}, status=403)
             return Response({"detail": "Incorrect email or password.", "errors": {}}, status=400)
+        return _token_response(user)
+
+
+class GoogleLoginView(APIView):
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        if not settings.GOOGLE_CLIENT_ID:
+            return Response(
+                {"detail": "Google sign-in is not configured on this server.", "errors": {}},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        credential = (request.data.get("credential") or "").strip()
+        if not credential:
+            return Response({"detail": "Google sign-in credential is required.", "errors": {}}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            from google.auth.transport import requests as google_requests
+            from google.oauth2 import id_token
+
+            claims = id_token.verify_oauth2_token(
+                credential,
+                google_requests.Request(),
+                settings.GOOGLE_CLIENT_ID,
+            )
+        except ImportError:
+            logger.exception("Google token verification dependency is unavailable.")
+            return Response(
+                {"detail": "Google sign-in is temporarily unavailable.", "errors": {}},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        except ValueError as exc:
+            logger.warning("Google ID token verification failed: %s", exc)
+            return Response(
+                {"detail": "Google could not verify this sign-in.", "errors": {}},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        if not claims.get("email_verified"):
+            return Response({"detail": "Your Google email could not be verified.", "errors": {}}, status=status.HTTP_401_UNAUTHORIZED)
+        email = claims["email"].strip().lower()
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            name = (claims.get("name") or "").strip()
+            parts = name.split(maxsplit=1)
+            user = User.objects.create_user(
+                email=email,
+                password=None,
+                first_name=parts[0] if parts else "Google",
+                last_name=parts[1] if len(parts) > 1 else "User",
+                role=User.Role.JOBSEEKER,
+                onboarding_complete=False,
+            )
+            from apps.profiles.models import JobseekerProfile
+
+            JobseekerProfile.objects.create(user=user)
+            audit(user, "user.registered.google", user, {"provider": "google"}, request)
+        elif not user.is_active:
+            return Response({"detail": "This account has been suspended.", "errors": {}}, status=status.HTTP_403_FORBIDDEN)
         return _token_response(user)
 
 

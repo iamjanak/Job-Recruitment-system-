@@ -1,12 +1,54 @@
 from datetime import timedelta
 
 import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.utils import timezone
 
-from apps.jobs.models import Vacancy
+from apps.jobs.management.commands.seed_categories import CATEGORIES
+from apps.jobs.models import Category, Vacancy
 from tests.conftest import client_for, make_employer, make_user, make_vacancy
 
 pytestmark = pytest.mark.django_db
+
+
+def test_seed_categories_sync_removes_unused_categories(db):
+    Category.objects.create(name="Legacy category", slug="legacy-category")
+
+    call_command("seed_categories", sync=True)
+
+    assert set(Category.objects.values_list("name", flat=True)) == set(CATEGORIES)
+
+
+def test_seed_categories_sync_refuses_to_remove_categories_used_by_jobs(recruiter, category):
+    make_vacancy(recruiter.employer, category)
+
+    with pytest.raises(CommandError, match="used by jobs"):
+        call_command("seed_categories", sync=True)
+
+    assert Category.objects.filter(pk=category.pk).exists()
+
+
+def test_admin_can_create_category_without_submitting_slug(admin_user):
+    response = client_for(admin_user).post(
+        "/api/v1/admin/categories/",
+        {"name": "Healthcare"},
+        format="json",
+    )
+
+    assert response.status_code == 201
+    assert response.data["slug"] == "healthcare"
+    assert Category.objects.filter(name="Healthcare", slug="healthcare").exists()
+
+
+def test_recruiter_cannot_create_category(recruiter):
+    response = client_for(recruiter).post(
+        "/api/v1/admin/categories/",
+        {"name": "Healthcare"},
+        format="json",
+    )
+
+    assert response.status_code == 403
 
 
 def test_public_list_hides_drafts_expired_hidden_and_unverified(api, recruiter, category):

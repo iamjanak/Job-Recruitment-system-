@@ -4,6 +4,7 @@ const d = (p) => p.then((r) => r.data)
 
 export const auth = {
   login: (body) => d(api.post('/auth/login/', body)),
+  googleLogin: (credential) => d(api.post('/auth/google/', { credential })),
   register: (body) => d(api.post('/auth/register/', body)),
   logout: () => d(api.post('/auth/logout/')),
   me: () => d(api.get('/auth/me/')),
@@ -63,7 +64,7 @@ export const recruiter = {
   closeJob: (id) => d(api.post(`/recruiter/jobs/${id}/close/`)),
   duplicateJob: (id) => d(api.post(`/recruiter/jobs/${id}/duplicate/`)),
   pipeline: (id, params) => d(api.get(`/recruiter/jobs/${id}/pipeline/`, { params })),
-  shortlist: (id, limit = 5) => d(api.get(`/recruiter/jobs/${id}/shortlist/`, { params: { limit } })),
+  shortlist: (id, limit = 'all') => d(api.get(`/recruiter/jobs/${id}/shortlist/`, { params: { limit } })),
   applications: (params) => d(api.get('/recruiter/applications/', { params })),
   application: (id) => d(api.get(`/recruiter/applications/${id}/`)),
   saveNotes: (id, recruiter_notes) => d(api.patch(`/recruiter/applications/${id}/`, { recruiter_notes })),

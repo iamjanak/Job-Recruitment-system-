@@ -1,4 +1,4 @@
-import { BarChart3, Bell, Briefcase, Building2, CalendarClock, FileSearch, FilePen, Flag, Home, Inbox, Bookmark, KanbanSquare, LayoutDashboard, MessageSquare, ScrollText, Search, ShieldCheck, User, Users } from 'lucide-react'
+import { BarChart3, Bell, Briefcase, Building2, CalendarClock, FileSearch, FilePen, Flag, Home, Inbox, Bookmark, KanbanSquare, LayoutDashboard, MessageSquare, ScrollText, Search, ShieldCheck, Tags, User, Users } from 'lucide-react'
 
 // Labels are translation keys (nav.*). Items marked desktopOnly are in the sidebar and the mobile "More" sheet.
 export const NAV = {
@@ -28,6 +28,7 @@ export const NAV = {
     { to: '/admin/employers', key: 'employers', icon: ShieldCheck },
     { to: '/admin/reports', key: 'reports', icon: Flag },
     { to: '/admin/users', key: 'users', icon: Users },
+    { to: '/admin/categories', key: 'categories', icon: Tags, desktopOnly: true },
     { to: '/admin/jobs', key: 'jobs', icon: Briefcase, desktopOnly: true },
     { to: '/admin/analytics', key: 'analytics', icon: BarChart3, desktopOnly: true },
     { to: '/admin/audit', key: 'audit', icon: ScrollText, desktopOnly: true },

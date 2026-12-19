@@ -7,7 +7,7 @@ from django.utils import timezone
 from apps.applications import services
 from apps.applications.models import Application
 from apps.interviews.models import Interview, InterviewSignal
-from apps.jobs.matching import CandidateContext, score
+from apps.jobs.matching import CandidateContext, context_for_profile, score
 from apps.notifications.models import Notification
 from apps.notifications.realtime import event_stream, make_ticket
 from apps.profiles.models import Skill
@@ -26,11 +26,43 @@ def apply(user, vacancy):
 
 def test_match_score_explains_itself(vacancy):
     vacancy.skills.add(Skill.get_or_create_by_name("Django"))
-    ctx = CandidateContext(skills={"python"}, cv_text="built rest apis with django and postgres", years=2, city="kathmandu", province="BAGMATI", expected_salary=60000)
+    ctx = CandidateContext(skills={"python"}, cv_text="backend developer who built rest apis with django and postgres", years=2, city="kathmandu", province="BAGMATI", expected_salary=60000)
     result = score(ctx, vacancy)
     assert result["matched_skills"] == ["Python"] and result["cv_skills"] == ["Django"] and result["missing_skills"] == []
     assert result["score"] >= 90 and result["label"] == "Strong match"
     assert any("Found in CV text" in r for r in result["reasons"])
+    assert {part["key"] for part in result["breakdown"]} >= {"skills", "role", "experience", "location", "salary"}
+
+
+def test_java_cv_outscores_non_java_cv_for_java_job_with_noisy_skill_tag(vacancy):
+    vacancy.title = "Java Developer"
+    vacancy.experience_level = "JUNIOR"
+    vacancy.skills.set([Skill.get_or_create_by_name("Skills What recruiters should understand Core Java Basic and")])
+
+    java = score(
+        CandidateContext(cv_text="Java developer with Core Java and object-oriented programming experience", years=0, city="kathmandu", province="BAGMATI", has_resume=True),
+        vacancy,
+    )
+    non_java = score(
+        CandidateContext(cv_text="Python developer with Django experience", years=1, city="Pokhara", province="GANDAKI", has_resume=True),
+        vacancy,
+    )
+
+    assert java["cv_skills"] == ["Java"]
+    assert java["matched_role_terms"] == ["java"]
+    assert java["score"] > non_java["score"]
+    assert any("matched as 'Java'" in issue for issue in java["data_issues"])
+
+
+def test_application_without_attached_resume_does_not_use_default_cv(seeker):
+    resume = add_resume(seeker)
+    resume.text = "java developer"
+    resume.save(update_fields=["text"])
+
+    assert context_for_profile(seeker.jobseeker_profile).cv_text == "java developer"
+    application_context = context_for_profile(seeker.jobseeker_profile, resume=None)
+    assert application_context.cv_text == ""
+    assert application_context.has_resume is False
 
 
 def test_hidden_salary_is_not_used_in_matching(vacancy):
@@ -63,6 +95,7 @@ def test_recruiter_sees_match_but_nothing_moves_automatically(seeker_with_cv, va
     app = apply(seeker_with_cv, vacancy)
     row = client_for(recruiter).get("/api/v1/recruiter/applications/").data["results"][0]
     assert "score" in row["match"] and row["status"] == "SUBMITTED"
+    assert row["match"]["breakdown"]
     app.refresh_from_db()
     assert app.status == "SUBMITTED"
 
@@ -82,7 +115,7 @@ def test_job_shortlist_ranks_candidates_and_never_moves_them(seeker_with_cv, vac
     response = client_for(recruiter).get(f"/api/v1/recruiter/jobs/{vacancy.pk}/shortlist/")
 
     assert response.status_code == 200
-    assert response.data["limit"] == 5
+    assert response.data["limit"] == "all"
     assert response.data["total_candidates"] == 2
     assert response.data["results"][0]["id"] == app.pk
     assert response.data["results"][0]["match"]["score"] > response.data["results"][1]["match"]["score"]
@@ -96,6 +129,20 @@ def test_job_shortlist_validates_limit_and_is_scoped(seeker_with_cv, vacancy, re
 
     assert invalid.status_code == 400
     assert hidden.status_code == 404
+
+
+def test_job_shortlist_all_returns_more_than_ten_applicants(seeker_with_cv, vacancy, recruiter):
+    apply(seeker_with_cv, vacancy)
+    for i in range(10):
+        candidate = make_user(f"ranked{i}@test.com")
+        add_resume(candidate)
+        apply(candidate, vacancy)
+
+    response = client_for(recruiter).get(f"/api/v1/recruiter/jobs/{vacancy.pk}/shortlist/")
+
+    assert response.status_code == 200
+    assert response.data["total_candidates"] == 11
+    assert len(response.data["results"]) == 11
 
 
 # --- tracking and live updates ---------------------------------------------------------------

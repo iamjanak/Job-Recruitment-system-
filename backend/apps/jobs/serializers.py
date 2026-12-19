@@ -14,6 +14,7 @@ class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ["id", "name", "slug", "icon", "open_jobs"]
+        read_only_fields = ["slug"]
 
 
 def _lines(text):

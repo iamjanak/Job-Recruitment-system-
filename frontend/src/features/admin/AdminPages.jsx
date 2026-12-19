@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Briefcase, Building2, ExternalLink, FileText, Flag, Search, ShieldCheck, Users } from 'lucide-react'
+import { Briefcase, Building2, ExternalLink, FileText, Flag, Search, ShieldCheck, Tags, Users } from 'lucide-react'
 import { admin, adminApplications } from '../../api/endpoints'
 import { parseError } from '../../api/client'
 import { PageBody, PageHeader } from '../../layouts/PageHeader'
@@ -10,7 +10,7 @@ import { StatCard } from '../../components/ui/StatCard'
 import { Badge, StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Overlay'
-import { FormError, Textarea } from '../../components/ui/Field'
+import { FormError, Input, Textarea } from '../../components/ui/Field'
 import { EmptyState, ErrorState, ListSkeleton, Pagination, Skeleton, Tabs } from '../../components/ui/Feedback'
 import { useToast } from '../../components/ui/Toast'
 import { formatDate, formatDateTime, timeAgo, auditLabel } from '../../lib/format'
@@ -353,6 +353,80 @@ export function AdminJobs() {
         </div>
       </PageBody>
       {acting && <ReasonModal open onClose={() => { setActing(null); act.setError('') }} error={act.error} loading={act.isPending} destructive required title={`Hide "${acting.title}"?`} label="Reason shown to the recruiter" confirmLabel="Hide job" onSubmit={(r) => act.mutate({ fn: admin.hide, args: [acting.id, r] }, { onSuccess: () => setActing(null) })} />}
+    </>
+  )
+}
+
+export function AdminCategories() {
+  const [name, setName] = useState('')
+  const [nameError, setNameError] = useState('')
+  const [formError, setFormError] = useState('')
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const categories = useQuery({ queryKey: ['admin-categories'], queryFn: admin.categories })
+  const createCategory = useMutation({
+    mutationFn: admin.addCategory,
+    onSuccess: (category) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-categories'] })
+      queryClient.invalidateQueries({ queryKey: ['categories'] })
+      setName('')
+      setNameError('')
+      setFormError('')
+      toast(`Category "${category.name}" added`)
+    },
+    onError: (error) => {
+      const parsed = parseError(error)
+      const fieldError = parsed.fields.name || error.response?.data?.name
+      setNameError(Array.isArray(fieldError) ? fieldError.join(' ') : fieldError || '')
+      setFormError(fieldError ? '' : parsed.message)
+    },
+  })
+
+  const submit = (event) => {
+    event.preventDefault()
+    const categoryName = name.trim()
+    if (!categoryName) {
+      setNameError('Enter a category name.')
+      return
+    }
+    createCategory.mutate({ name: categoryName })
+  }
+
+  return (
+    <>
+      <PageHeader title="Job categories" subtitle="Manage the shared categories recruiters can select when posting a job." />
+      <PageBody className="space-y-5">
+        <Card>
+          <SectionHeader title="Add a category" description="New categories become available in the job-post form." />
+          <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Input
+              label="Category name"
+              value={name}
+              onChange={(event) => { setName(event.target.value); setNameError(''); setFormError('') }}
+              maxLength={80}
+              error={nameError}
+              required
+              className="flex-1"
+            />
+            <Button type="submit" loading={createCategory.isPending}>Add category</Button>
+          </form>
+          <div className="mt-3"><FormError message={formError} /></div>
+        </Card>
+        <Card>
+          <SectionHeader title="Existing categories" description="Categories stay available to preserve job history and search filters." />
+          {categories.isError ? <ErrorState onRetry={categories.refetch} /> : categories.isLoading ? <ListSkeleton /> : categories.data.length ? (
+            <ul className="divide-y divide-border">
+              {categories.data.map((category) => (
+                <li key={category.id} className="flex items-center gap-3 py-3">
+                  <Tags className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{category.name}</span>
+                  <span className="caption">{category.slug}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyState title="No categories yet" body="Add the first job category above." className="py-6" />}
+        </Card>
+      </PageBody>
     </>
   )
 }

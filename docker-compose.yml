@@ -32,9 +32,9 @@ services:
     environment:
       DEBUG: "True"
       DATABASE_URL: postgres://jobhire:${POSTGRES_PASSWORD:-change-me-locally}@db:5432/jobhire
-      ALLOWED_HOSTS: localhost,127.0.0.1,backend
-      CORS_ALLOWED_ORIGINS: http://localhost:5173
-      FRONTEND_URL: http://localhost:5173
+      ALLOWED_HOSTS: localhost,127.0.0.1,192.168.1.19,backend
+      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://localhost:8020,http://192.168.1.19:8020
+      FRONTEND_URL: http://192.168.1.19:8020
       MEDIA_ROOT: /app/private_media
     ports:
       - "8000:8000"
@@ -67,6 +67,7 @@ services:
     restart: unless-stopped
     environment:
       VITE_API_PROXY: http://backend:8000
+      VITE_GOOGLE_CLIENT_ID: 1077632143506-enm3om5lt3hk1ft5udfit5o9tsfshrsu.apps.googleusercontent.com
     ports:
       - "8020:5173"
     volumes:
