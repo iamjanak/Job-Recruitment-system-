@@ -3,10 +3,13 @@ FROM node:22-alpine
 
 WORKDIR /app
 
-COPY package*.json ./
+# Copy dependency files first
+COPY package.json package-lock.json ./
 
+# Install frontend dependencies
 RUN npm ci
 
+# Copy React application
 COPY . .
 
 EXPOSE 5173
